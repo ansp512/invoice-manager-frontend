@@ -1,0 +1,43 @@
+# DocExtract frontend
+
+React app for DocExtract. Upload an invoice or other business document as a PDF, check what the model extracted beside the original, and add it to a dataset. Document types are user-defined templates, so invoices, purchase orders, offer letters and KYC forms all work without code changes.
+
+## Run it
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # unit tests + extraction accuracy on the sample invoices
+npm run build
+```
+
+Without `VITE_API_URL`, the app runs on a **mock API**: data lives in the browser's IndexedDB, and extraction uses text heuristics. Click **Load demo data** on the empty dashboard for a populated dataset.
+
+To use the Spring Boot backend, create `.env.development.local` with:
+
+```
+VITE_API_URL=http://localhost:8080
+```
+
+The REST contract is documented in `src/api/httpApi.ts`, and the shared types are in `src/api/types.ts`.
+
+## What's in it
+
+- **Dashboard:** total value, field accuracy, value by month, top vendors, the fields reviewers correct most, and documents waiting for verification.
+- **Add data flow:** choose a document type (or define a new one), upload PDFs, then verify.
+- **Verify screen:** the PDF beside the extracted fields.
+  - Clicking a field highlights where it came from on the page, by searching the PDF text layer for the model's quoted source and for printed forms of the value (`1,18,000.00`, `15/03/2024`, …).
+  - Values under 80% confidence are flagged; **Next to check** and Enter step through them.
+  - Validation runs live: required fields, types, the GSTIN format and check character, sum rules, and duplicate invoices.
+- **Data:** verified records as a sortable, searchable table per type, with CSV export.
+- **Document types:** an editor for fields, line-item columns, sum checks and duplicate detection.
+
+## Layout
+
+```
+src/api/         API contract, mock API, demo data, heuristic mock extractor
+src/lib/         click-to-source locator, validation, insights, PDF text layout
+src/components/  PDF viewer, charts, stepper, dropzone
+src/pages/       one file per screen
+scripts/         sample invoice generator (writes PDFs + ground-truth JSON)
+```
