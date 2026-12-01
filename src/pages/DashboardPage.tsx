@@ -6,7 +6,9 @@ import { BarList, ChartCard, ColumnChart, StatTile } from '../components/charts'
 import { ErrorNote, PageHeader, Spinner } from '../components/ui';
 import { formatCompactINR, formatINR, formatRelative } from '../lib/format';
 import { useInterval, useLoad } from '../lib/hooks';
-import { computeInsights } from '../lib/insights';
+import { computeInsights, type Insights } from '../lib/insights';
+import { moneyFlowInfo } from '../api/types';
+import { cx } from '../lib/format';
 
 const pct = (n: number) => `${(n * 100).toFixed(n >= 0.995 || n < 0.1 ? 0 : 1)}%`;
 const plural = (n: number, word: string) => `${n.toLocaleString('en-IN')} ${word}${n === 1 ? '' : 's'}`;
@@ -49,17 +51,7 @@ export function DashboardPage() {
       ) : (
         <div className="space-y-5">
           <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr_1fr]">
-            <div className="rounded-xl border border-slate-200 bg-white p-5 lg:row-span-2">
-              <div className="text-sm text-slate-500">Total value in dataset</div>
-              <div className="mt-2 text-5xl font-semibold tracking-tight text-slate-900">{formatINR(insights.totalValue)}</div>
-              <div className="mt-2 text-sm text-slate-500">
-                across {plural(insights.approvedCount, 'verified document')} of {plural(insights.typeCount, 'type')}
-              </div>
-              <div className="mt-6 border-t border-slate-100 pt-4">
-                <div className="text-xs text-slate-500">GST in the dataset</div>
-                <div className="mt-1 text-lg font-semibold text-slate-900">{formatINR(insights.totalTax)}</div>
-              </div>
-            </div>
+            <MoneyHero insights={insights} />
             <StatTile label="Verified documents" value={insights.approvedCount.toLocaleString('en-IN')} note={<Link className="text-indigo-600 hover:underline" to="/data">View the data →</Link>} />
             <StatTile
               label="Waiting to be verified"
@@ -86,26 +78,8 @@ export function DashboardPage() {
           </div>
 
           <div className="grid gap-5 lg:grid-cols-3">
-            <ChartCard
-              className="lg:col-span-2"
-              title="Value by month"
-              subtitle="Total of verified documents, by document date"
-              table={{ columns: ['Month', 'Documents', 'Value'], rows: insights.monthly.map((m) => [m.label, m.count, formatINR(m.value)]) }}
-            >
-              <ColumnChart
-                data={insights.monthly.map((m) => ({ ...m, detail: plural(m.count, 'document') }))}
-                format={formatINR}
-                formatTick={formatCompactINR}
-              />
-            </ChartCard>
-
-            <ChartCard
-              title="Top vendors"
-              subtitle="By total value"
-              table={{ columns: ['Vendor', 'Documents', 'Value'], rows: insights.topParties.map((p) => [p.label, p.count, formatINR(p.value)]) }}
-            >
-              <BarList data={insights.topParties.map((p) => ({ ...p, detail: plural(p.count, 'doc') }))} format={formatCompactINR} />
-            </ChartCard>
+            <MonthlyCard insights={insights} />
+            <PartiesCard insights={insights} />
           </div>
 
           <div className="grid gap-5 lg:grid-cols-3">
@@ -133,7 +107,7 @@ export function DashboardPage() {
                 </Link>
               </div>
               <ul className="divide-y divide-slate-100">
-                {insights.recent.map(({ doc, amount, party }) => (
+                {insights.recent.map(({ doc, amount, party, flow }) => (
                   <li key={doc.id}>
                     <Link to={`/documents/${doc.id}`} className="-mx-2 flex items-center gap-3 rounded px-2 py-2 hover:bg-slate-50">
                       <div className="min-w-0 flex-1">
@@ -142,7 +116,15 @@ export function DashboardPage() {
                           {doc.templateName} · {formatRelative(doc.updatedAt)}
                         </div>
                       </div>
-                      {amount !== null && <span className="text-sm font-medium tabular-nums text-slate-900">{formatCompactINR(amount)}</span>}
+                      {amount !== null && (
+                        <span
+                          className={cx('text-sm tabular-nums', flow === 'none' ? 'text-slate-400' : 'font-medium text-slate-900')}
+                          title={flow === 'none' ? 'Not counted in totals' : moneyFlowInfo(flow).label}
+                        >
+                          {flow === 'income' ? '+' : flow === 'expense' ? '−' : ''}
+                          {formatCompactINR(amount)}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 ))}
@@ -210,5 +192,137 @@ function MockControls({ onChange }: { onChange: () => void }) {
         Reset everything
       </button>
     </div>
+  );
+}
+
+const SPEND = moneyFlowInfo('expense');
+const EARN = moneyFlowInfo('income');
+
+function signedINR(n: number): string {
+  return n < 0 ? `−${formatINR(-n)}` : formatINR(n);
+}
+
+/** A labelled amount; the coloured dot ties it to the chart series of the same name. */
+function Figure({ label, value, color }: { label: string; value: string; color?: string }) {
+  return (
+    <div>
+      <dt className="flex items-center gap-1.5 text-xs text-slate-500">
+        {color && <span className="size-2 rounded-full" style={{ background: color }} aria-hidden />}
+        {label}
+      </dt>
+      <dd className="mt-0.5 text-lg font-semibold text-slate-900">{value}</dd>
+    </div>
+  );
+}
+
+/** The one hero figure: net position when there are earnings, otherwise total expenditure. */
+function MoneyHero({ insights: i }: { insights: Insights }) {
+  const gstNet = i.gstCollected - i.gstPaid;
+  const counted = i.hasExpense || i.hasIncome;
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-5 lg:row-span-2">
+      {i.hasIncome ? (
+        <>
+          <div className="text-sm text-slate-500">Net position · earnings minus expenditure</div>
+          <div className="mt-2 text-5xl font-semibold tracking-tight text-slate-900">{signedINR(i.net)}</div>
+          <dl className="mt-4 grid grid-cols-2 gap-3">
+            <Figure label="Earnings" value={formatINR(i.income)} color={EARN.color} />
+            <Figure label="Expenditure" value={formatINR(i.expense)} color={SPEND.color} />
+          </dl>
+        </>
+      ) : (
+        <>
+          <div className="text-sm text-slate-500">Total expenditure</div>
+          <div className="mt-2 text-5xl font-semibold tracking-tight text-slate-900">{formatINR(i.expense)}</div>
+          <p className="mt-2 text-sm text-slate-500">
+            {counted ? (
+              <>
+                No earnings yet. Mark a type as <span className="font-medium text-slate-700">Earning</span> in{' '}
+                <Link className="text-indigo-600 hover:underline" to="/templates">Document types</Link> to see your net position.
+              </>
+            ) : (
+              <>
+                None of your verified documents are counted as expenditure or earning. Set that per type in{' '}
+                <Link className="text-indigo-600 hover:underline" to="/templates">Document types</Link>.
+              </>
+            )}
+          </p>
+        </>
+      )}
+      <dl className="mt-6 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-3">
+        <Figure label="GST paid (input credit)" value={formatINR(i.gstPaid)} />
+        {i.hasIncome && <Figure label="GST collected" value={formatINR(i.gstCollected)} />}
+        {i.hasIncome && <Figure label={gstNet >= 0 ? 'Net GST payable' : 'Net GST credit'} value={formatINR(Math.abs(gstNet))} />}
+      </dl>
+    </div>
+  );
+}
+
+function MonthlyCard({ insights: i }: { insights: Insights }) {
+  const series = [
+    ...(i.hasExpense ? [{ key: 'expense', label: SPEND.label, color: SPEND.color }] : []),
+    ...(i.hasIncome ? [{ key: 'income', label: EARN.label, color: EARN.color }] : []),
+  ];
+  const valueOf = (m: Insights['monthly'][number], key: string) => (key === 'expense' ? m.expense : m.income);
+  const title = series.length === 2 ? 'Money in and out by month' : series.length ? `${series[0].label} by month` : 'Value by month';
+  return (
+    <ChartCard
+      className="lg:col-span-2"
+      title={title}
+      subtitle="Verified documents, by document date"
+      table={{
+        columns: ['Month', 'Documents', ...series.map((s) => s.label)],
+        rows: i.monthly.map((m) => [m.label, m.count, ...series.map((s) => formatINR(valueOf(m, s.key)))]),
+      }}
+    >
+      {series.length ? (
+        <ColumnChart
+          series={series}
+          data={i.monthly.map((m) => ({ key: m.key, label: m.label, values: series.map((s) => valueOf(m, s.key)), detail: plural(m.count, 'document') }))}
+          format={formatINR}
+          formatTick={formatCompactINR}
+        />
+      ) : (
+        <p className="py-10 text-center text-sm text-slate-500">No expenditure or earning documents verified yet.</p>
+      )}
+    </ChartCard>
+  );
+}
+
+/** Top vendors (who you pay) and top customers (who pays you), one at a time. */
+function PartiesCard({ insights: i }: { insights: Insights }) {
+  const [view, setView] = useState<'vendors' | 'customers'>(i.hasExpense || !i.hasIncome ? 'vendors' : 'customers');
+  const both = i.hasExpense && i.hasIncome;
+  const rows = view === 'vendors' ? i.topVendors : i.topCustomers;
+  const flow = view === 'vendors' ? SPEND : EARN;
+  const noun = view === 'vendors' ? 'Vendor' : 'Customer';
+  const tabs = (
+    <div className="flex gap-3" role="tablist" aria-label="Show">
+      {(['vendors', 'customers'] as const).map((v) => (
+        <button
+          key={v}
+          role="tab"
+          aria-selected={view === v}
+          onClick={() => setView(v)}
+          className={cx('-mb-px border-b-2 pb-0.5 text-sm font-semibold', view === v ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-400 hover:text-slate-700')}
+        >
+          Top {v}
+        </button>
+      ))}
+    </div>
+  );
+  return (
+    <ChartCard
+      title={`Top ${view}`}
+      titleSlot={both ? tabs : undefined}
+      subtitle={view === 'vendors' ? 'Who you spend the most with' : 'Who you earn the most from'}
+      table={{ columns: [noun, 'Documents', 'Value'], rows: rows.map((p) => [p.label, p.count, formatINR(p.value)]) }}
+    >
+      {rows.length ? (
+        <BarList data={rows.map((p) => ({ ...p, detail: plural(p.count, 'doc') }))} format={formatCompactINR} color={flow.color} />
+      ) : (
+        <p className="text-sm text-slate-500">Nothing to rank yet.</p>
+      )}
+    </ChartCard>
   );
 }

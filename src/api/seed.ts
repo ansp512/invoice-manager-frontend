@@ -42,6 +42,7 @@ export function seedTemplates(): DocumentTemplate[] {
         duplicateKeys: ['vendor_gstin', 'invoice_number'],
         tolerance: 1,
       },
+      moneyFlow: 'expense',
       createdAt: CREATED,
       updatedAt: CREATED,
     },
@@ -72,6 +73,8 @@ export function seedTemplates(): DocumentTemplate[] {
         duplicateKeys: ['supplier_name', 'po_number'],
         tolerance: 1,
       },
+      // A PO is a commitment; the spend arrives later as the supplier's invoice. Counting both would double-count.
+      moneyFlow: 'none',
       createdAt: CREATED,
       updatedAt: CREATED,
     },

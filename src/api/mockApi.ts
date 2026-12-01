@@ -1,7 +1,7 @@
 import { clear, del, get, set, update } from 'idb-keyval';
 import type { Api } from './client';
 import { loadPdfText } from '../lib/pdf';
-import { buildDemoDocuments } from './demoData';
+import { buildDemoDocuments, demoTemplates } from './demoData';
 import { extractFromPages } from './mockExtractor';
 import { seedTemplates } from './seed';
 import type { DocumentRecord, DocumentTemplate } from './types';
@@ -25,7 +25,8 @@ export function createMockApi(): Api {
 
   async function loadTemplates(): Promise<DocumentTemplate[]> {
     const stored = await get<DocumentTemplate[]>(TEMPLATES);
-    if (stored) return stored;
+    // Types saved before money flow existed: the built-in invoice is an expense, the rest aren't counted.
+    if (stored) return stored.map((t) => ({ ...t, moneyFlow: t.moneyFlow ?? (t.id === 'tpl-invoice-gst' ? 'expense' : 'none') }));
     const seeded = seedTemplates();
     await set(TEMPLATES, seeded);
     return seeded;
@@ -171,7 +172,7 @@ export function createMockApi(): Api {
 /** Adds demo documents (no PDFs) so the dashboard has data. Mock API only. */
 export async function loadDemoData(): Promise<void> {
   const templates = (await get<DocumentTemplate[]>(TEMPLATES)) ?? [];
-  const missing = seedTemplates().filter((s) => !templates.some((t) => t.id === s.id));
+  const missing = [...seedTemplates(), ...demoTemplates()].filter((s) => !templates.some((t) => t.id === s.id));
   await set(TEMPLATES, [...templates, ...missing]);
   const demo = buildDemoDocuments();
   await update<DocumentRecord[]>(DOCUMENTS, (docs = []) => [...docs.filter((d) => !d.id.startsWith('demo-')), ...demo]);

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, errorMessage } from '../api/client';
-import { FIELD_TYPES, LINE_ITEMS_SOURCE, type FieldDef, type FieldType, type SumRule, type TemplateInput } from '../api/types';
+import { FIELD_TYPES, LINE_ITEMS_SOURCE, MONEY_FLOWS, type FieldDef, type FieldType, type MoneyFlow, type SumRule, type TemplateInput } from '../api/types';
 import { Stepper } from '../components/Stepper';
 import { ErrorNote, PageHeader, Spinner } from '../components/ui';
 import { cx, slugify } from '../lib/format';
@@ -10,7 +10,10 @@ import { useLoad } from '../lib/hooks';
 const KEY_PATTERN = /^[a-z][a-z0-9_]*$/;
 const isNumeric = (t: FieldType) => t === 'currency' || t === 'number';
 
-function blankTemplate(): TemplateInput {
+/** The editor's working copy: a new type starts with no money flow, so the user has to choose one. */
+type Draft = Omit<TemplateInput, 'moneyFlow'> & { moneyFlow: MoneyFlow | null };
+
+function blankTemplate(): Draft {
   return {
     name: '',
     description: '',
@@ -25,13 +28,18 @@ function blankTemplate(): TemplateInput {
       amountColumn: 'amount',
     },
     rules: { sumRules: [], duplicateKeys: [], tolerance: 1 },
+    moneyFlow: null,
   };
 }
 
-function validateTemplate(t: TemplateInput): string[] {
+function validateTemplate(t: Draft): string[] {
   const errors: string[] = [];
   if (!t.name.trim()) errors.push('Give the document type a name.');
   if (!t.fields.length) errors.push('Add at least one field.');
+  if (!t.moneyFlow) errors.push('Choose whether this type counts as expenditure, earning, or neither.');
+  if (t.moneyFlow && t.moneyFlow !== 'none' && !t.fields.some((f) => f.type === 'currency')) {
+    errors.push('An expenditure or earning type needs an amount field to count towards totals.');
+  }
 
   const checkDefs = (defs: FieldDef[], where: string) => {
     const seen = new Set<string>();
@@ -61,7 +69,7 @@ function validateTemplate(t: TemplateInput): string[] {
 }
 
 /** Drop rule references to fields that no longer exist. */
-function pruneRules(t: TemplateInput): TemplateInput {
+function pruneRules(t: Draft): Draft {
   const keys = new Set(t.fields.map((f) => f.key));
   const sourceOk = (s: string) => keys.has(s) || (s === LINE_ITEMS_SOURCE && t.lineItems.enabled);
   return {
@@ -82,18 +90,18 @@ export function TemplateEditorPage() {
   return <Editor key={id ?? 'new'} initial={loaded.data} isNew={!id} />;
 }
 
-function Editor({ initial, isNew }: { initial: TemplateInput; isNew: boolean }) {
+function Editor({ initial, isNew }: { initial: Draft; isNew: boolean }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   // Only allow in-app paths, never an external URL.
   const returnTo = params.get('returnTo')?.startsWith('/') ? params.get('returnTo')! : null;
   const backTo = returnTo ?? '/templates';
-  const [t, setT] = useState<TemplateInput>(initial);
+  const [t, setT] = useState<Draft>(initial);
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
-  const patch = (p: Partial<TemplateInput>) => setT((prev) => pruneRules({ ...prev, ...p }));
-  const setRules = (p: Partial<TemplateInput['rules']>) => setT((prev) => ({ ...prev, rules: { ...prev.rules, ...p } }));
+  const patch = (p: Partial<Draft>) => setT((prev) => pruneRules({ ...prev, ...p }));
+  const setRules = (p: Partial<Draft['rules']>) => setT((prev) => ({ ...prev, rules: { ...prev.rules, ...p } }));
 
   const save = async () => {
     const cleaned = pruneRules(t);
@@ -102,7 +110,7 @@ function Editor({ initial, isNew }: { initial: TemplateInput; isNew: boolean }) 
     if (problems.length) return;
     setSaving(true);
     try {
-      const saved = await api.saveTemplate(cleaned);
+      const saved = await api.saveTemplate({ ...cleaned, moneyFlow: cleaned.moneyFlow! });
       navigate(returnTo ? `${returnTo}?selected=${saved.id}` : '/templates');
     } catch (e) {
       setErrors([errorMessage(e)]);
@@ -140,6 +148,30 @@ function Editor({ initial, isNew }: { initial: TemplateInput; isNew: boolean }) 
               <input className="input mt-1" value={t.description} placeholder="What documents of this type look like" onChange={(e) => patch({ description: e.target.value })} />
             </label>
           </div>
+          <fieldset className="mt-5">
+            <legend className="label">Counts as</legend>
+            <p className="text-xs text-slate-500">Decides where this type's amounts appear on the dashboard.</p>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              {MONEY_FLOWS.map((f) => (
+                <label
+                  key={f.value}
+                  className={cx(
+                    'flex cursor-pointer gap-2.5 rounded-lg border p-3',
+                    t.moneyFlow === f.value ? 'border-indigo-500 bg-indigo-50/50 ring-1 ring-indigo-500' : 'border-slate-200 hover:border-slate-300',
+                  )}
+                >
+                  <input type="radio" name="moneyFlow" className="mt-1" checked={t.moneyFlow === f.value} onChange={() => patch({ moneyFlow: f.value })} />
+                  <span>
+                    <span className="flex items-center gap-1.5 text-sm font-medium text-slate-900">
+                      <span className="size-2 rounded-full" style={{ background: f.color }} aria-hidden />
+                      {f.label}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-slate-500">{f.description}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
         </Card>
 
         <Card title="Fields" subtitle="One value per document, such as an invoice number or joining date.">

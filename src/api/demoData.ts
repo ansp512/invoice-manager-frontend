@@ -1,5 +1,6 @@
 import { gstinCheckChar } from '../lib/validation';
-import type { DocumentRecord, ExtractedValue, LineItem } from './types';
+import { seedTemplates } from './seed';
+import type { DocumentRecord, DocumentTemplate, ExtractedValue, LineItem } from './types';
 
 /**
  * Plausible approved invoices and purchase orders spread over the last nine
@@ -46,7 +47,6 @@ function misread(key: string, value: string | null, rand: () => number): string 
   if (value === null) return rand() < 0.5 ? null : '2026-01-01';
   switch (key) {
     case 'buyer_name':
-      return 'Bluefin Retail';
     case 'vendor_name':
     case 'supplier_name':
       return value.replace(/ (Pvt Ltd|LLP)$/, '');
@@ -155,6 +155,122 @@ export function buildDemoDocuments(now = new Date()): DocumentRecord[] {
       uploadedAt,
       updatedAt: uploadedAt,
       fields: Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, value(k, v, approved)])),
+      lineItems,
+    });
+  }
+  return [...docs, ...buildSalesInvoices(now)];
+}
+
+/**
+ * Demo-only "Sales Invoice" type: the same GST invoice format as the purchase one, but money
+ * coming in. Direction belongs to the type, so issued and received invoices are two types.
+ */
+export function demoTemplates(): DocumentTemplate[] {
+  const invoice = seedTemplates()[0];
+  return [
+    {
+      ...invoice,
+      id: 'tpl-sales-invoice',
+      name: 'Sales Invoice',
+      description: 'GST tax invoices you issued to customers.',
+      moneyFlow: 'income',
+      fields: invoice.fields.map((f) =>
+        f.key === 'vendor_name'
+          ? { ...f, hint: 'Your company, as the seller' }
+          : f.key === 'buyer_name'
+            ? { ...f, required: true, hint: 'The customer being billed' }
+            : f,
+      ),
+    },
+  ];
+}
+
+const SELLER = { name: 'Bluefin Retail LLP', gstin: '27AAQFB7310K1Z' };
+const CUSTOMERS = [
+  { name: 'Sunrise Mart Pvt Ltd', pan: 'AAHCS4410P', state: 27 },
+  { name: 'Urban Basket Stores LLP', pan: 'AAJFU2231K', state: 27 },
+  { name: 'Coastal Supermarkets Pvt Ltd', pan: 'AADCC7781M', state: 32 },
+  { name: 'Metro Wholesale Club', pan: 'AAKFM5520Q', state: 29 },
+  { name: 'Green Valley Organics', pan: 'ABDPG9087L', state: 24 },
+];
+const PRODUCTS: ItemSpec[] = [
+  ['Basmati rice 25 kg bag', '1006', 1850, 2100],
+  ['Sunflower oil 15 L tin', '1512', 2300, 2600],
+  ['Toor dal 30 kg bag', '0713', 3600, 4100],
+  ['Wheat atta 10 kg bag', '1101', 420, 480],
+];
+
+/** Invoices the demo company issued: groceries at 5% GST, split CGST/SGST within Maharashtra. */
+function buildSalesInvoices(now: Date): DocumentRecord[] {
+  const rand = prng(7); // separate stream, so the purchase-side demo data stays unchanged
+  const between = (a: number, b: number) => Math.round(a + rand() * (b - a));
+  const value = (key: string, v: string | null): ExtractedValue => {
+    const wrong = rand() < (ERROR_RATE[key] ?? 0.02);
+    const ev: ExtractedValue = { value: v, confidence: wrong ? 0.55 + rand() * 0.25 : 0.86 + rand() * 0.13, reviewed: true };
+    if (wrong) {
+      const original = misread(key, v, rand);
+      if (original !== v) ev.originalValue = original;
+    }
+    return ev;
+  };
+  const sellerGstin = SELLER.gstin + gstinCheckChar(SELLER.gstin);
+  const docs: DocumentRecord[] = [];
+
+  for (let i = 0; i < 26; i++) {
+    const customer = CUSTOMERS[Math.floor(rand() * CUSTOMERS.length)];
+    const daysAgo = Math.floor(Math.pow(rand(), 1.2) * 270);
+    const date = new Date(now.getTime() - daysAgo * 86400000);
+    const iso = date.toISOString().slice(0, 10);
+    const number = `BRL/26/${String(101 + i).padStart(3, '0')}`;
+
+    const lineItems: LineItem[] = [];
+    let subtotal = 0;
+    for (const [description, hsn, lo, hi] of PRODUCTS.slice(0, between(2, PRODUCTS.length))) {
+      const qty = between(8, 40);
+      const rate = between(lo, hi);
+      subtotal += qty * rate;
+      lineItems.push({
+        id: `sale${i}-${lineItems.length}`,
+        cells: {
+          description: value('description', description),
+          hsn_sac: value('hsn_sac', hsn),
+          quantity: value('quantity', String(qty)),
+          unit_price: value('unit_price', rate.toFixed(2)),
+          amount: value('amount', (qty * rate).toFixed(2)),
+        },
+      });
+    }
+    const intraState = customer.state === 27;
+    const half = intraState ? subtotal * 0.025 : null;
+    const igst = intraState ? null : subtotal * 0.05;
+    const total = subtotal + (half ?? 0) * 2 + (igst ?? 0);
+    const customerGstin = gstinOf(customer.state, customer.pan);
+    const raw: Record<string, string | null> = {
+      vendor_name: SELLER.name,
+      vendor_gstin: sellerGstin,
+      buyer_name: customer.name,
+      buyer_gstin: customerGstin,
+      invoice_number: number,
+      invoice_date: iso,
+      due_date: new Date(date.getTime() + 15 * 86400000).toISOString().slice(0, 10),
+      place_of_supply: `State ${customer.state}`,
+      subtotal: subtotal.toFixed(2),
+      cgst: half?.toFixed(2) ?? null,
+      sgst: half?.toFixed(2) ?? null,
+      igst: igst?.toFixed(2) ?? null,
+      total: total.toFixed(2),
+    };
+    const uploaded = new Date(Math.min(now.getTime(), date.getTime() + between(0, 2) * 86400000)).toISOString();
+    docs.push({
+      id: `demo-s-${String(i).padStart(3, '0')}`,
+      fileName: `bluefin-${number.replace(/\//g, '-')}.pdf`,
+      fileSize: between(30000, 120000),
+      templateId: 'tpl-sales-invoice',
+      templateName: 'Sales Invoice',
+      status: 'approved',
+      uploadedAt: uploaded,
+      updatedAt: uploaded,
+      fields: Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, value(k, v)])),
       lineItems,
     });
   }

@@ -45,6 +45,19 @@ export interface TemplateRules {
   tolerance: number;
 }
 
+/** Which way a document type moves money; drives the dashboard's spend and earnings insights. */
+export type MoneyFlow = 'expense' | 'income' | 'none';
+
+export const MONEY_FLOWS: { value: MoneyFlow; label: string; description: string; color: string }[] = [
+  { value: 'expense', label: 'Expenditure', description: 'Money going out: bills and invoices from suppliers.', color: '#2a78d6' },
+  { value: 'income', label: 'Earning', description: 'Money coming in: invoices you issue to customers, receipts.', color: '#eb6834' },
+  { value: 'none', label: 'Not counted', description: 'Commitments like purchase orders, or forms like KYC.', color: '#94a3b8' },
+];
+
+export function moneyFlowInfo(flow: MoneyFlow | undefined) {
+  return MONEY_FLOWS.find((f) => f.value === flow) ?? MONEY_FLOWS[2];
+}
+
 export interface DocumentTemplate {
   id: string;
   name: string;
@@ -52,6 +65,7 @@ export interface DocumentTemplate {
   fields: FieldDef[];
   lineItems: LineItemsDef;
   rules: TemplateRules;
+  moneyFlow: MoneyFlow;
   createdAt: string;
   updatedAt: string;
 }

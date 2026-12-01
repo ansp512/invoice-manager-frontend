@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorMessage } from '../api/client';
+import { MoneyFlowBadge } from '../components/MoneyFlowBadge';
 import { ErrorNote, PageHeader, Spinner } from '../components/ui';
 import { formatRelative } from '../lib/format';
 import { useLoad } from '../lib/hooks';
@@ -37,7 +38,10 @@ export function TemplatesPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {templates.data?.map((t) => (
           <div key={t.id} className="flex flex-col rounded-lg border border-slate-200 bg-white p-5">
-            <h2 className="font-semibold text-slate-900">{t.name}</h2>
+            <div className="flex items-start justify-between gap-2">
+              <h2 className="font-semibold text-slate-900">{t.name}</h2>
+              <MoneyFlowBadge flow={t.moneyFlow} />
+            </div>
             <p className="mt-1 line-clamp-2 text-sm text-slate-500">{t.description || 'No description'}</p>
             <div className="mt-3 flex flex-wrap gap-1">
               {t.fields.slice(0, 6).map((f) => (

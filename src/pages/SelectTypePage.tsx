@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
+import { MoneyFlowBadge } from '../components/MoneyFlowBadge';
 import { Stepper } from '../components/Stepper';
 import { ErrorNote, Spinner } from '../components/ui';
 import { cx } from '../lib/format';
@@ -49,7 +50,11 @@ export function SelectTypePage() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <h2 className="font-semibold text-slate-900">{t.name}</h2>
-                  {isNew && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">New</span>}
+                  {isNew ? (
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">New</span>
+                  ) : (
+                    <MoneyFlowBadge flow={t.moneyFlow} />
+                  )}
                 </div>
                 <p className="mt-1 line-clamp-2 text-sm text-slate-500">{t.description || 'No description'}</p>
                 <div className="mt-3 flex flex-wrap gap-1">

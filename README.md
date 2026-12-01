@@ -23,7 +23,7 @@ The REST contract is documented in `src/api/httpApi.ts`, and the shared types ar
 
 ## What's in it
 
-- **Dashboard:** total value, field accuracy, value by month, top vendors, the fields reviewers correct most, and documents waiting for verification.
+- **Dashboard:** net position (earnings minus expenditure), GST paid vs collected with net GST payable, money in and out by month, top vendors and customers, field accuracy, the fields reviewers correct most, and documents waiting for verification. Each document type is classified as **Expenditure**, **Earning** or **Not counted** (e.g. purchase orders, KYC forms), and that decides where its amounts appear.
 - **Add data flow:** choose a document type (or define a new one), upload PDFs, then verify.
 - **Verify screen:** the PDF beside the extracted fields.
   - Clicking a field highlights where it came from on the page, by searching the PDF text layer for the model's quoted source and for printed forms of the value (`1,18,000.00`, `15/03/2024`, …).
