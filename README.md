@@ -29,7 +29,7 @@ The REST contract is documented in `src/api/httpApi.ts`, and the shared types ar
   - Clicking a field highlights where it came from on the page, by searching the PDF text layer for the model's quoted source and for printed forms of the value (`1,18,000.00`, `15/03/2024`, …).
   - Values under 80% confidence are flagged; **Next to check** and Enter step through them.
   - Validation runs live: required fields, types, the GSTIN format and check character, sum rules, and duplicate invoices.
-- **Data:** verified records as a sortable, searchable table per type, with CSV export.
+- **Data:** verified records as a table per type. Sort by any column (empty values last, natural order for invoice numbers). Filter by period on the type's date field (this or last month, last 3 months, this or last financial year, April to March), or by any field with conditions that fit its type, including "was corrected by a reviewer". Totals and CSV export follow the filters, and the whole view lives in the URL.
 - **Document types:** an editor for fields, line-item columns, sum checks and duplicate detection.
 
 ## Layout
