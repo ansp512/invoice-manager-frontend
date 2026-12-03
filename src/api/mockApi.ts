@@ -182,3 +182,19 @@ export async function loadDemoData(): Promise<void> {
 export async function clearAllData(): Promise<void> {
   await clear();
 }
+
+const DEMO_SEEDED = 'demo-seeded';
+
+/** First visit to the demo: fill it with demo data so the dashboard isn't empty. Runs once per browser. */
+export async function ensureDemoData(): Promise<void> {
+  if (await get<boolean>(DEMO_SEEDED)) return;
+  await loadDemoData();
+  await set(DEMO_SEEDED, true);
+}
+
+/** Back to a fresh demo: wipe everything, then reload the demo data. */
+export async function resetDemo(): Promise<void> {
+  await clearAllData();
+  await loadDemoData();
+  await set(DEMO_SEEDED, true);
+}

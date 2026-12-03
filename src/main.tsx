@@ -1,7 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { ensureDemoData } from './api/mockApi';
 import { Layout, RouteError } from './components/Layout';
+import { isDemo } from './config';
 import { DashboardPage } from './pages/DashboardPage';
 import { DataPage } from './pages/DataPage';
 import { DocumentsPage } from './pages/DocumentsPage';
@@ -30,8 +32,18 @@ const router = createBrowserRouter([
   },
 ]);
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <RouterProvider router={router} />
-  </StrictMode>,
-);
+function render() {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <RouterProvider router={router} />
+    </StrictMode>,
+  );
+}
+
+if (isDemo) {
+  // First visit: fill the demo so the dashboard isn't empty. If browser storage is blocked
+  // (e.g. some private windows), render anyway; the empty state explains what to do.
+  ensureDemoData().catch(() => undefined).finally(render);
+} else {
+  render();
+}

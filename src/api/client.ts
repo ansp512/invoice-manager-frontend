@@ -6,6 +6,7 @@ import type {
 } from './types';
 import { createHttpApi } from './httpApi';
 import { createMockApi } from './mockApi';
+import { isDemo } from '../config';
 
 /**
  * Everything the UI needs from the backend. `httpApi.ts` documents the REST
@@ -27,10 +28,8 @@ export interface Api {
   deleteDocument(id: string): Promise<void>;
 }
 
-const baseUrl = import.meta.env.VITE_API_URL as string | undefined;
-
-export const usingMockApi = !baseUrl;
-export const api: Api = baseUrl ? createHttpApi(baseUrl) : createMockApi();
+/** Demo builds run entirely in the browser; live builds talk to the backend (vite.config.ts requires its URL). */
+export const api: Api = isDemo ? createMockApi() : createHttpApi(import.meta.env.VITE_API_URL as string);
 
 export function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);

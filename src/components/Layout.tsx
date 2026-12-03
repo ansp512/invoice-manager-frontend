@@ -1,5 +1,6 @@
 import { NavLink, Outlet, isRouteErrorResponse, useRouteError } from 'react-router-dom';
-import { usingMockApi } from '../api/client';
+import { isDemo } from '../config';
+import { DemoBanner } from '../demo/DemoBanner';
 import { cx } from '../lib/format';
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
@@ -8,6 +9,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 export function Layout() {
   return (
     <div className="flex h-dvh flex-col">
+      {isDemo && <DemoBanner />}
       <header className="flex h-14 shrink-0 items-center gap-3 bg-slate-900 px-4 sm:gap-6 sm:px-5">
         <NavLink to="/" className="flex shrink-0 items-center gap-2 text-white">
           <span className="grid size-7 place-items-center rounded-md bg-indigo-500 text-sm font-bold">D</span>
@@ -27,15 +29,7 @@ export function Layout() {
             Document types
           </NavLink>
         </nav>
-        {usingMockApi && (
-          <span
-            className="ml-auto hidden rounded bg-slate-800 px-2 py-1 text-xs text-slate-400 md:inline"
-            title="No VITE_API_URL set: data is stored in this browser and extraction is heuristic."
-          >
-            Mock API · local data
-          </span>
-        )}
-        <NavLink to="/new" className={cx('btn-primary shrink-0 !py-1', !usingMockApi && 'ml-auto')}>
+        <NavLink to="/new" className="btn-primary ml-auto shrink-0 !py-1">
           + Add data
         </NavLink>
       </header>

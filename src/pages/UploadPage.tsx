@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, errorMessage } from '../api/client';
 import type { DocumentStatus } from '../api/types';
 import { Dropzone } from '../components/Dropzone';
+import { isDemo } from '../config';
+import { SamplePicker } from '../demo/SamplePicker';
 import { Stepper } from '../components/Stepper';
 import { ErrorNote, Spinner } from '../components/ui';
 import { cx, formatBytes } from '../lib/format';
@@ -86,6 +88,8 @@ export function UploadPage() {
       <div className="mt-6">
         <Dropzone onFiles={onFiles} title={uploads.length ? 'Add more PDFs' : undefined} />
       </div>
+
+      {isDemo && !uploads.length && <SamplePicker templateId={t.id} onPick={onFiles} />}
 
       {uploads.length > 0 && (
         <ul className="mt-6 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">

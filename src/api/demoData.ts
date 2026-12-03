@@ -226,7 +226,7 @@ function buildSalesInvoices(now: Date): DocumentRecord[] {
     const lineItems: LineItem[] = [];
     let subtotal = 0;
     for (const [description, hsn, lo, hi] of PRODUCTS.slice(0, between(2, PRODUCTS.length))) {
-      const qty = between(8, 40);
+      const qty = between(10, 50);
       const rate = between(lo, hi);
       subtotal += qty * rate;
       lineItems.push({

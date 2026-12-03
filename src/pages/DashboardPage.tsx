@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, errorMessage, usingMockApi } from '../api/client';
-import { clearAllData, loadDemoData } from '../api/mockApi';
+import { api, errorMessage } from '../api/client';
+import { resetDemo } from '../api/mockApi';
+import { isDemo } from '../config';
 import { BarList, ChartCard, ColumnChart, StatTile } from '../components/charts';
 import { ErrorNote, PageHeader, Spinner } from '../components/ui';
 import { formatCompactINR, formatINR, formatRelative } from '../lib/format';
@@ -132,7 +133,6 @@ export function DashboardPage() {
             </section>
           </div>
 
-          {usingMockApi && <MockControls onChange={data.reload} />}
         </div>
       )}
     </div>
@@ -152,14 +152,14 @@ function EmptyState({ onDemoLoaded }: { onDemoLoaded: () => void }) {
         <Link to="/new" className="btn-primary">
           + Add data
         </Link>
-        {usingMockApi && (
+        {isDemo && (
           <button
             className="btn-secondary !px-3 !py-1.5 !text-sm"
             disabled={busy}
             onClick={async () => {
               setBusy(true);
               try {
-                await loadDemoData();
+                await resetDemo();
                 onDemoLoaded();
               } catch (e) {
                 setError(errorMessage(e));
@@ -168,29 +168,11 @@ function EmptyState({ onDemoLoaded }: { onDemoLoaded: () => void }) {
               }
             }}
           >
-            {busy ? 'Loading…' : 'Load demo data'}
+            {busy ? 'Restoring…' : 'Restore demo data'}
           </button>
         )}
       </div>
       {error && <div className="mx-auto mt-4 max-w-md"><ErrorNote>{error}</ErrorNote></div>}
-    </div>
-  );
-}
-
-function MockControls({ onChange }: { onChange: () => void }) {
-  return (
-    <div className="flex justify-end gap-2 pt-4 text-xs text-slate-400">
-      <span>Mock API:</span>
-      <button className="hover:text-slate-700 hover:underline" onClick={() => loadDemoData().then(onChange)}>
-        Reload demo data
-      </button>
-      <span>·</span>
-      <button
-        className="hover:text-rose-700 hover:underline"
-        onClick={() => window.confirm('Delete every document and document type stored in this browser?') && clearAllData().then(onChange)}
-      >
-        Reset everything
-      </button>
     </div>
   );
 }

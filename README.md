@@ -4,22 +4,24 @@ React app for DocExtract. Upload an invoice or other business document as a PDF,
 
 ## Run it
 
+One codebase, two apps, chosen at build time:
+
+| | Command | Data |
+|---|---|---|
+| **Live** | `npm run dev` / `npm run build` | The Spring Boot backend at `VITE_API_URL` (**required**: the build fails without it) |
+| **Demo** | `npm run dev:demo` / `npm run build:demo` | Entirely in the browser: IndexedDB, a rule-based parser, preloaded demo data and four sample invoices. A backend URL is refused. |
+
 ```bash
 npm install
-npm run dev        # http://localhost:5173
-npm test           # unit tests + extraction accuracy on the sample invoices
-npm run build
+echo "VITE_API_URL=http://localhost:8080" > .env.development.local   # live dev against a local backend
+npm run dev          # http://localhost:5173
+npm run dev:demo     # the public demo, locally
+npm test             # unit tests + extraction accuracy on the sample invoices
 ```
 
-Without `VITE_API_URL`, the app runs on a **mock API**: data lives in the browser's IndexedDB, and extraction uses text heuristics. Click **Load demo data** on the empty dashboard for a populated dataset.
+Each build contains only its own mode. The demo bundle has no backend client or address. The live bundle has no demo data, demo UI or sample PDFs: those live in `demo-public/`, which only the demo build copies in. Never put secrets in `VITE_*` variables; they're compiled into public JavaScript. The Claude API key belongs to the backend only.
 
-To use the Spring Boot backend, create `.env.development.local` with:
-
-```
-VITE_API_URL=http://localhost:8080
-```
-
-The REST contract is documented in `src/api/httpApi.ts`, and the shared types are in `src/api/types.ts`.
+**Deploying the demo:** run `npm run build:demo` and host `dist/` on any static host (Vercel, Netlify, Cloudflare Pages). Send every path to `index.html` so links like `/data` work. The REST contract for the live app is in `src/api/httpApi.ts`, and the shared types are in `src/api/types.ts`.
 
 ## What's in it
 
